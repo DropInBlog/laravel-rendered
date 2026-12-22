@@ -25,6 +25,9 @@
     "laravel/framework": "^11.0|^12.0|^13.0",
     "guzzlehttp/guzzle": "^7.0|^8.0"
   },
+  "suggest": {
+    "laravel/head": "Lets Laravel Head manage the blog's SEO tags (requires Laravel 13.17+ and PHP 8.3+)."
+  },
   "autoload": {
     "psr-4": {
       "DropInBlog\\Laravel\\": "src/"

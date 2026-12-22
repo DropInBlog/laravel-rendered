@@ -1,162 +1,186 @@
 # DropInBlog Laravel Rendered Package
 
-This package allows you to easily integrate DropInBlog's rendered content into your Laravel application. It fetches pre-rendered HTML from DropInBlog's API and seamlessly integrates it into your Laravel views.
+Add a [DropInBlog](https://dropinblog.com) blog to your Laravel application. The package registers the blog's routes, fetches each page as ready-made HTML from DropInBlog's API, and displays it inside your own layout, so there is no blog content to manage in your database.
+
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Laravel Head](#laravel-head)
+- [Blade Directives](#blade-directives)
+- [Routes](#routes)
+- [Configuration](#configuration)
+- [Customizing Views](#customizing-views)
+- [Upgrading](#upgrading)
 
 ## Requirements
 
 - PHP 8.2 or higher
 - Laravel 11.x, 12.x, or 13.x
-- DropInBlog account with API access
+- A DropInBlog account with API access
 
 ## Installation
 
-1. Install the package via composer:
+### 1. Install the package
 
 ```bash
 composer require dropinblog/laravel-rendered
 ```
 
-2. Publish the configuration file:
+On Laravel 13.17 or higher with PHP 8.3 or higher, we recommend also installing [Laravel Head](#laravel-head), which manages the blog's SEO tags together with the rest of your site's:
 
 ```bash
-php artisan vendor:publish --provider="DropInBlog\\Laravel\\Providers\\DropInBlogServiceProvider" --tag="config"
+composer require laravel/head
 ```
 
-3. Add your DropInBlog credentials to your `.env` file:
+### 2. Add your credentials
+
+Add your DropInBlog ID and a **public** API key to your `.env` file:
 
 ```
 DROPINBLOG_ID=your-dropinblog-id
 DROPINBLOG_API_KEY=your-dropinblog-api-key
 ```
 
-## Configuration
+### 3. Update your layout
 
-The package publishes a configuration file at `config/dropinblog.php` with the following options:
+The blog extends `resources/views/layouts/app.blade.php` and fills its `content` section. To use a different layout or section, change them in the [configuration](#configuration). The layout must output the section with `@yield`; component layouts that use `{{ $slot }}` don't work.
 
-```php
-return [
-    // DropInBlog API Configuration
-    'id' => env('DROPINBLOG_ID'),
-    'api_key' => env('DROPINBLOG_API_KEY'),
-    'response_fields' => 'head_html,body_html,head_items',
+**With Laravel Head**, add `@head` and `@dropInBlogHead` to the `<head>`:
 
-    // Routes Configuration
-    'path' => 'blog',
-
-    // View Configuration
-    'layout' => 'layouts.app',
-    'sections' => [
-        'content' => 'content',
-    ],
-
-    // Feed Configuration
-    'feed' => [
-        'type' => 'rss',
-        'limit' => 10,
-    ],
-];
+```blade
+<html>
+<head>
+    @head
+    @dropInBlogHead
+</head>
+<body>
+    @yield('content')
+</body>
+</html>
 ```
 
-- `id`: Your DropInBlog ID
-- `api_key`: Your DropInBlog API key
-- `path`: The base URL path for your blog (defaults to 'blog')
-- `layout`: The layout file that your blog views will extend
-- `sections.content`: The section name in your layout where blog content will be displayed
-- `feed.type`: The default feed type (rss or atom)
-- `feed.limit`: The default number of items in feeds
+**Without Laravel Head**, add `@dropInBlogHead`, and wrap your own title and meta tags in `@notDropInBlog` so blog pages don't get them twice:
 
-### Upgrading from 1.1.x
+```blade
+<html>
+<head>
+    @dropInBlogHead
 
-The credential is now `api_key` / `DROPINBLOG_API_KEY`. Existing installs keep working without changes — the old `api_token` config key and `DROPINBLOG_API_TOKEN` variable are still read.
+    @notDropInBlog
+        <title>Your Site Title</title>
+        <meta name="description" content="Your site description">
+    @endnotDropInBlog
+</head>
+<body>
+    @yield('content')
+</body>
+</html>
+```
 
-If you rename the variable in your `.env`, republish the config so it picks up the new key:
+### 4. View your blog
+
+Your blog is now at `/blog`.
+
+## Laravel Head
+
+When [Laravel Head](https://laravel.com/php/docs/13.x/head) is installed, the package uses it automatically. Set your site's title, description and other tags in `Head::defaults()`, and blog pages replace them field by field. You get one title and one description on every page, and defaults the blog doesn't set, such as `og:site_name` or the Twitter card type, also apply to the blog.
+
+The two directives split the work:
+
+| Directive | Renders on blog pages |
+| --- | --- |
+| `@head` | Title, description, canonical URL, robots, Open Graph, Twitter, article dates, pagination links |
+| `@dropInBlogHead` | Styles, fonts, scripts, RSS link, structured data |
+
+> **IMPORTANT:** Don't wrap `@head` in `@notDropInBlog`. Once `laravel/head` is installed, blog pages have no title or meta tags unless `@head` renders on them.
+
+If you can't add `@head` to your layout, set `'laravel_head' => false` in the [configuration](#configuration). `@dropInBlogHead` then renders every tag, as it does without Laravel Head.
+
+Blog titles are used exactly as set in DropInBlog, without the prefix or suffix from `Head::defaults()`.
+
+## Blade Directives
+
+`@dropInBlogHead` outputs the blog's head tags and belongs in your layout's `<head>`. It outputs nothing on other pages.
+
+Use `@isDropInBlog` and `@notDropInBlog` anywhere in your layout to show content only on blog pages, or only on the rest of your site:
+
+```blade
+@isDropInBlog
+    <p>Subscribe to our newsletter for new posts.</p>
+@endisDropInBlog
+
+@notDropInBlog
+    <p>This only shows outside the blog.</p>
+@endnotDropInBlog
+```
+
+## Routes
+
+The package registers these routes. To move the blog from `/blog`, change `path` in the [configuration](#configuration).
+
+| URL | Page |
+| --- | --- |
+| `/blog` | Blog index |
+| `/blog/page/{page}` | Paginated blog index |
+| `/blog/{slug}` | Post |
+| `/blog/category/{slug}` | Category |
+| `/blog/category/{slug}/page/{page}` | Paginated category |
+| `/blog/author/{slug}` | Author |
+| `/blog/author/{slug}/page/{page}` | Paginated author |
+| `/blog/feed` | RSS or Atom feed |
+| `/blog/feed/category/{slug}` | Category feed |
+| `/blog/feed/author/{slug}` | Author feed |
+| `/blog/sitemap.xml` | XML sitemap |
+
+## Configuration
+
+The defaults work for most sites. To change them, publish the configuration file to `config/dropinblog.php`:
+
+```bash
+php artisan vendor:publish --provider="DropInBlog\\Laravel\\Providers\\DropInBlogServiceProvider" --tag="config"
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `id` | `DROPINBLOG_ID` from `.env` | Your DropInBlog ID |
+| `api_key` | `DROPINBLOG_API_KEY` from `.env` | Your public DropInBlog API key |
+| `response_fields` | `head_html,body_html,head_items` | The fields requested from the API. The package needs all three |
+| `path` | `blog` | The base URL path for your blog |
+| `layout` | `layouts.app` | The layout your blog pages extend |
+| `sections.content` | `content` | The section of your layout that shows the blog |
+| `laravel_head` | `true` | Send SEO tags through [Laravel Head](#laravel-head) when it is installed |
+| `feed.type` | `rss` | The default feed type, `rss` or `atom` |
+| `feed.limit` | `10` | The default number of items in feeds |
+
+## Customizing Views
+
+To change the markup around the blog, publish the views to `resources/views/vendor/dropinblog/`:
+
+```bash
+php artisan vendor:publish --provider="DropInBlog\\Laravel\\Providers\\DropInBlogServiceProvider" --tag="views"
+```
+
+Each view receives:
+
+- `$bodyHtml`: The main content of the page
+- `$headHtml`: The tags `@dropInBlogHead` outputs
+
+## Upgrading
+
+### From 1.2.x
+
+If your app already has `laravel/head` installed, the blog now uses it automatically. Make sure your layout renders `@head` on blog pages, without `@notDropInBlog` around it. See [Laravel Head](#laravel-head).
+
+### From 1.1.x
+
+The credential is now `api_key` / `DROPINBLOG_API_KEY`. Existing installs keep working without changes: the old `api_token` config key and `DROPINBLOG_API_TOKEN` variable are still read.
+
+If you rename the variable in your `.env`, republish the config so it picks up the new key. This overwrites any changes you made to `config/dropinblog.php`:
 
 ```bash
 php artisan vendor:publish --provider="DropInBlog\\Laravel\\Providers\\DropInBlogServiceProvider" --tag="config" --force
 php artisan config:clear
 ```
 
-## Usage
-
-The package automatically registers routes for your blog at `/blog` (configurable via the `path` option). These include:
-
-- `/blog` - Blog index
-- `/blog/page/{page}` - Paginated blog index
-- `/blog/{slug}` - Individual post
-- `/blog/category/{slug}` - Category index
-- `/blog/category/{slug}/page/{page}` - Paginated category index
-- `/blog/author/{slug}` - Author index
-- `/blog/author/{slug}/page/{page}` - Paginated author index
-- `/blog/feed` - RSS/Atom feed
-- `/blog/feed/category/{slug}` - Category-specific feed
-- `/blog/feed/author/{slug}` - Author-specific feed
-- `/blog/sitemap.xml` - XML sitemap
-
-### Blade Directives
-
-The package provides several Blade directives to help integrate DropInBlog content:
-
-> **IMPORTANT:** Add the `@dropInBlogHead` directive to your layout's `<head>` section. This will add title, description, styles and more meta tags inside your `<head>`.
-
-```blade
-{{-- Include DropInBlog head content --}}
-@dropInBlogHead
-
-{{-- Conditional content only for DropInBlog pages --}}
-@isDropInBlog
-    This content only shows on blog pages
-@endisDropInBlog
-
-{{-- Conditional content only for non-DropInBlog pages --}}
-@notDropInBlog
-    This content only shows on non-blog pages
-@endnotDropInBlog
-```
-
-#### Avoiding Duplicate Head Elements
-
-The `@dropInBlogHead` directive adds meta tags title, description, styles and more. Most likely you will already be setting some of these tags in your `<head>`. You can use directives to prevent any duplicates.
-
-For proper implementation:
-
-1. **Always** place the `@dropInBlogHead` directive in your layout's `<head>` section
-2. Use the `@isDropInBlog` and `@notDropInBlog` directives to conditionally include or exclude your own head elements
-
-Example layout:
-
-```blade
-<head>
-    {{-- Include DropInBlog head content (title, meta tags, etc.) --}}
-    @dropInBlogHead
-
-    {{-- Only include your own title on non-blog pages --}}
-    @notDropInBlog
-        <title>Your Site Title</title>
-    @endnotDropInBlog
-</head>
-```
-
-This ensures that on blog pages, the title and meta tags come from DropInBlog, while on non-blog pages, your own title and meta tags are used.
-
-### Customizing Views
-
-If you want to customize the blog views, you can publish them:
-
-```bash
-php artisan vendor:publish --provider="DropInBlog\\Laravel\\Providers\\DropInBlogServiceProvider" --tag="views"
-```
-
-The views will be published to `resources/views/vendor/dropinblog/`.
-
-## How It Works
-
-This package fetches pre-rendered HTML from DropInBlog's API and displays it within your Laravel application. The rendered content includes:
-
-- `bodyHtml`: The main content of the page
-- `headHtml`: HTML for the `<head>` section (meta tags, title, etc.)
-
-The package handles all routing and view rendering for you, making it easy to integrate a fully-featured blog into your Laravel application without managing blog content in your database.
-
 ## License
 
-The MIT License (MIT). Please see [License File](LICENSE.md) for more information.
+The MIT License (MIT). See the [license file](LICENSE) for more information.

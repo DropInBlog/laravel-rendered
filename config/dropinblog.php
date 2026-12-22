@@ -38,6 +38,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Laravel Head
+    |--------------------------------------------------------------------------
+    |
+    | When the laravel/head package is installed, the blog's title, description,
+    | canonical, robots, Open Graph and Twitter tags go through it, so your
+    | layout needs both @head and @dropInBlogHead. Set this to false to have
+    | @dropInBlogHead render every tag instead.
+    |
+    */
+
+    'laravel_head' => true,
+
+    /*
+    |--------------------------------------------------------------------------
     | Feed Configuration
     |--------------------------------------------------------------------------
     */
